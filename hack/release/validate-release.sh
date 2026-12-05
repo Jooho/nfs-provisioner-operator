@@ -5,12 +5,12 @@
 # Usage:
 #   ./hack/release/validate-release.sh
 #
-# Checks: container CLI, registry login, gh auth, opm, kustomize, fork repos
+# Checks: container CLI, registry login, gh auth, required tools, fork repos, commit signing
 
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+# shellcheck source=hack/release/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 PASS=0
 FAIL=0
@@ -73,7 +73,7 @@ fi
 
 echo ""
 echo "Required tools:"
-for tool in opm kustomize make; do
+for tool in go make kustomize operator-sdk opm skopeo jq yq; do
   if command -v "$tool" &>/dev/null; then
     check_pass "$tool found"
   else
@@ -86,38 +86,30 @@ done
 echo ""
 echo "Community operator fork repos:"
 
-K8S_REPO="${HOME}/temp/20260213_SPECKIT/k8s-community-operators"
-PROD_REPO="${HOME}/temp/20260213_SPECKIT/community-operators-prod"
-
-if [[ -d "$K8S_REPO/.git" ]]; then
-  check_pass "k8s-community-operators: $K8S_REPO"
-  # Check if fork is up-to-date with upstream
-  if cd "$K8S_REPO" && git remote get-url upstream &>/dev/null; then
-    git fetch upstream --quiet 2>/dev/null
-    local_head=$(git rev-parse main 2>/dev/null)
-    upstream_head=$(git rev-parse upstream/main 2>/dev/null)
-    if [[ "$local_head" != "$upstream_head" ]]; then
-      check_warn "k8s-community-operators fork is behind upstream — run: cd $K8S_REPO && git pull upstream main"
-    fi
+check_fork() {
+  local name="$1" dir="$2" var="$3"
+  if [[ ! -d "$dir/.git" ]]; then
+    check_fail "$name not found at $dir (set $var to override)"
+  elif [[ -n "$(git -C "$dir" status --porcelain --untracked-files=no)" ]]; then
+    check_fail "$name has uncommitted changes: $dir"
+  else
+    check_pass "$name: $dir"
   fi
-  cd "$REPO_ROOT"
-else
-  check_fail "k8s-community-operators not found at $K8S_REPO"
-fi
+}
 
-if [[ -d "$PROD_REPO/.git" ]]; then
-  check_pass "community-operators-prod: $PROD_REPO"
-  if cd "$PROD_REPO" && git remote get-url upstream &>/dev/null; then
-    git fetch upstream --quiet 2>/dev/null
-    local_head=$(git rev-parse main 2>/dev/null)
-    upstream_head=$(git rev-parse upstream/main 2>/dev/null)
-    if [[ "$local_head" != "$upstream_head" ]]; then
-      check_warn "community-operators-prod fork is behind upstream — run: cd $PROD_REPO && git pull upstream main"
-    fi
-  fi
-  cd "$REPO_ROOT"
+# Release branches are created from upstream main, so the fork's own main
+# does not have to be up to date.
+check_fork "k8s-community-operators" "${K8S_COMMUNITY_OPERATORS_DIR}" "K8S_COMMUNITY_OPERATORS_DIR"
+check_fork "community-operators-prod" "${COMMUNITY_OPERATORS_PROD_DIR}" "COMMUNITY_OPERATORS_PROD_DIR"
+
+# --- Commit signing ---
+
+echo ""
+echo "Commit signing:"
+if [[ -n "$(git -C "${REPO_ROOT}" config user.signingkey)" ]]; then
+  check_pass "git user.signingkey is set"
 else
-  check_fail "community-operators-prod not found at $PROD_REPO"
+  check_fail "git user.signingkey is not set (release commits and tags are signed)"
 fi
 
 # ─── Summary ─────────────────────────────────────────────────────────
