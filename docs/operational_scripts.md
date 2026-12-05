@@ -237,7 +237,6 @@ hack/scripts/update_pinned_digests.sh
 ```
 
 Updates digests for:
-- `kube-rbac-proxy`
 - `nfs-provisioner` (NFS server)
 - `nfs-provisioner-operator` (operator)
 
