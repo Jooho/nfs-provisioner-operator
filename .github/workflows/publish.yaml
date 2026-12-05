@@ -17,6 +17,9 @@ on:
 env:
   OPERATOR_IMG: quay.io/jooholee/nfs-provisioner-operator
 
+permissions:
+  contents: read
+
 jobs:
   publish:
     name: Build & Push latest
