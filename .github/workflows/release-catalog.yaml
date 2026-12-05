@@ -1,0 +1,161 @@
+name: Release - Prod Catalog
+
+# Stage 3 of the issue-driven release (docs/release-by-issue.md).
+# community-operators-prod publishes a bundle in two steps: after the bundle
+# PR is merged upstream, the upstream pipeline builds the bundle image, and a
+# second PR adds that image to the catalogs. This workflow waits for that
+# image, pushes the catalog branch to the fork, posts a link on the release
+# issue and closes the issue.
+#
+# This workflow never opens a pull request in a repository it does not own.
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 'shell: bash' makes every step run with -eo pipefail.
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  OPERATOR_NAME: nfs-provisioner-operator
+  UPSTREAM: redhat-openshift-ecosystem/community-operators-prod
+  FORK_REPO: community-operators-prod
+
+jobs:
+  catalog:
+    name: Prepare the prod catalog branch
+    if: github.event_name == 'schedule' || github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+    env:
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      RELEASE_FETCH_DEPTH: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      # Decides whether there is anything to do. Most scheduled runs stop here.
+      - name: Check state
+        id: state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          version="$(grep -E '^export VERSION=' env | head -1 | cut -d= -f2-)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::bad VERSION in env"; exit 1; }
+          prior="$(grep -oE "replaces: ${OPERATOR_NAME}\.v[0-9]+\.[0-9]+\.[0-9]+$" \
+            "config/manifests/bases/${OPERATOR_NAME}.clusterserviceversion.yaml" | sed 's/.*\.v//')"
+          issue="$(gh issue list --repo "$GITHUB_REPOSITORY" --label release --state open --author "$OWNER" \
+            --json number,title --jq "[.[] | select(.title | test(\"v${version}\$\"))][0].number // empty")"
+          {
+            echo "version=${version}"
+            echo "prior=${prior}"
+            echo "issue=${issue}"
+          } | tee -a "$GITHUB_OUTPUT"
+
+          raw="https://raw.githubusercontent.com/${UPSTREAM}/main/operators/${OPERATOR_NAME}"
+          action="stage"
+          if [[ "$GITHUB_EVENT_NAME" == "schedule" && -z "$issue" ]]; then
+            action="none"; reason="no open release issue for v${version}"
+          elif ! gh release view "v${version}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            action="none"; reason="v${version} is not published yet"
+          elif ! curl -fsS -o /dev/null "${raw}/${version}/metadata/annotations.yaml" 2>/dev/null; then
+            action="none"; reason="the ${version} bundle is not merged in ${UPSTREAM} yet"
+          elif ! skopeo inspect --no-tags "docker://quay.io/community-operator-pipeline-prod/${OPERATOR_NAME}:${version}" >/dev/null 2>&1; then
+            action="none"; reason="the upstream pipeline has not published the ${version} bundle image yet"
+          elif curl -fsS "${raw}/catalog-templates/basic-template.yaml" | grep -q "name: ${OPERATOR_NAME}\.v${version}$"; then
+            action="done"; reason="${version} is already in the upstream catalog template"
+          fi
+          echo "action=${action}" | tee -a "$GITHUB_OUTPUT"
+          echo "${reason:-ready to stage the catalog update}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Sync fork with upstream
+        if: steps.state.outputs.action == 'stage'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PAT }}
+          OWNER: ${{ github.repository_owner }}
+        run: gh repo sync "${OWNER}/${FORK_REPO}" --branch main
+
+      # No secrets in this step: it runs the upstream catalog tooling inside the clone.
+      - name: Stage the catalog update
+        id: stage
+        if: steps.state.outputs.action == 'stage'
+        env:
+          VERSION: ${{ steps.state.outputs.version }}
+          PRIOR: ${{ steps.state.outputs.prior }}
+          OWNER: ${{ github.repository_owner }}
+          OWNER_ID: ${{ github.repository_owner_id }}
+        run: |
+          dir="$RUNNER_TEMP/fork-prod"
+          git clone --quiet --depth 1 "https://github.com/${OWNER}/${FORK_REPO}.git" "$dir"
+          git -C "$dir" config user.name "$OWNER"
+          git -C "$dir" config user.email "${OWNER_ID}+${OWNER}@users.noreply.github.com"
+          COMMUNITY_OPERATORS_PROD_DIR="$dir" \
+            COMMUNITY_OPERATORS_PROD_UPSTREAM="https://github.com/${OWNER}/${FORK_REPO}.git" \
+            ./hack/release/prepare-prod-catalog.sh "$VERSION" "$PRIOR" | tee "$RUNNER_TEMP/stage.log"
+          title="$(grep '^PR title: ' "$RUNNER_TEMP/stage.log" | tail -1 | sed 's/^PR title: //')"
+          [[ -n "$title" ]] || { echo "::error::no PR title in the script output"; exit 1; }
+          git -C "$dir" commit --quiet -s -m "Add ${OPERATOR_NAME} ${VERSION} to FBC catalogs"
+          echo "title=${title}" >> "$GITHUB_OUTPUT"
+
+      - name: Push the catalog branch to the fork
+        if: steps.state.outputs.action == 'stage'
+        env:
+          VERSION: ${{ steps.state.outputs.version }}
+          TITLE: ${{ steps.stage.outputs.title }}
+          OWNER: ${{ github.repository_owner }}
+          RELEASE_PAT: ${{ secrets.RELEASE_PAT }}
+        run: |
+          branch="${OPERATOR_NAME}-${VERSION}-catalog"
+          git -C "$RUNNER_TEMP/fork-prod" push --quiet --force \
+            "https://x-access-token:${RELEASE_PAT}@github.com/${OWNER}/${FORK_REPO}.git" "HEAD:refs/heads/${branch}"
+          body="Add ${OPERATOR_NAME} ${VERSION} to the FBC catalogs. Follow-up to the ${VERSION} bundle PR."
+          q_title="$(jq -rn --arg s "$TITLE" '$s|@uri')"
+          q_body="$(jq -rn --arg s "$body" '$s|@uri')"
+          echo "[Open the catalog PR in ${UPSTREAM}](https://github.com/${UPSTREAM}/compare/main...${OWNER}:${FORK_REPO}:${branch}?expand=1&title=${q_title}&body=${q_body})" \
+            | tee "$RUNNER_TEMP/link.md"
+
+      - name: Comment and close the release issue
+        if: steps.state.outputs.issue != '' && steps.state.outputs.action != 'none'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ steps.state.outputs.issue }}
+          VERSION: ${{ steps.state.outputs.version }}
+          ACTION: ${{ steps.state.outputs.action }}
+        run: |
+          {
+            if [[ "$ACTION" == "stage" ]]; then
+              echo "The catalog branch for ${VERSION} is pushed to the fork. Last step (title and body are prefilled):"
+              echo ""
+              cat "$RUNNER_TEMP/link.md"
+            else
+              echo "${VERSION} is already in the ${UPSTREAM} catalog."
+            fi
+            echo ""
+            echo "The automated part of the v${VERSION} release is complete. Closing."
+          } > "$RUNNER_TEMP/comment.md"
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/comment.md"
+          gh issue close "$ISSUE" --repo "$GITHUB_REPOSITORY"
+
+      - name: Comment - failed
+        if: failure() && steps.state.outputs.issue != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ steps.state.outputs.issue }}
+        run: |
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" \
+            --body "Preparing the prod catalog branch failed: ${RUN_URL}. Fix the cause, then re-run the 'Release - Prod Catalog' workflow from the Actions tab."

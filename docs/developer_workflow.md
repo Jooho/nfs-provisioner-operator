@@ -69,6 +69,8 @@ Wait for all checks to pass. Do NOT proceed if anything fails.
 /operator-release 0.0.10 --finalize
 ```
 
+Or release from GitHub by opening a "Release" issue: see [release-by-issue.md](release-by-issue.md).
+
 This will:
 1. Update version in `env`, CSV, bundle
 2. Build and push operator, bundle, catalog images to quay.io

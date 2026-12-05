@@ -72,6 +72,7 @@ make lint           # Linter
 | [Quick Start](docs/quickstart.md) | Install and run without OLM |
 | [Architecture](docs/architecture.md) | Module structure and design |
 | [Developer Workflow](docs/developer_workflow.md) | Skills, testing, release process |
+| [Release by Issue](docs/release-by-issue.md) | Release from GitHub by opening an issue |
 | [Makefile Targets](docs/makefile_playbook.md) | Available make commands |
 | [Testing Guide](docs/test_script.md) | Unit, integration, E2E testing |
 | [Operational Scripts](docs/operational_scripts.md) | hack/scripts workflows |

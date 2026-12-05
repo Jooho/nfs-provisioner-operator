@@ -134,6 +134,7 @@ Images to push:
 ### Phase 4: Push Operator -> Pin Digest -> Bundle -> Catalog
 
 Run strictly in this order. Stop at the first failure; every step can be re-run.
+`make release-images PRIOR_VERSION={PREV_VERSION}` runs all five steps below in one go.
 
 ```bash
 # 1. Push the operator image
