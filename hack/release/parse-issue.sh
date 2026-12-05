@@ -52,7 +52,7 @@ esac
 awk '
   $0 == "### Release notes" { found = 1; next }
   found { print }
-' <<<"$BODY" | sed -e '/^_No response_$/d' > "$NOTES_OUT"
+' <<<"$BODY" | sed -e '/^_No response_$/d' | sed -e '/./,$!d' > "$NOTES_OUT"
 
 echo "version=${VERSION}"
 echo "dry_run=${DRY_RUN}"
