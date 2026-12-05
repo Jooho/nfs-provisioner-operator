@@ -223,6 +223,7 @@ The failed stage comments on the issue with a link to its run. Read the log with
 Things that are not obvious from the scripts and that were learned by running into them:
 
 - **Image order is fixed.** The bundle CSV references the operator image by digest, and the catalog references the bundle image. So: push the operator image, pin its digest (`update-digest.sh`), build the bundle image, render the catalog from the pushed bundle (`update-catalog.sh`), build the catalog image. `build-images.sh` does all five. A bundle built before the digest is pinned deploys the previous release.
+- **The operator and bundle images are multi-arch**: linux/amd64, arm64, ppc64le and s390x, the same platforms as the NFS server image. The list is `RELEASE_PLATFORMS` in `hack/release/common.sh` and has to match the `operatorframework.io/arch.*` labels in the CSV base, which is what OperatorHub uses to decide where the operator can be installed. The Dockerfile cross-compiles in a `--platform=$BUILDPLATFORM` stage, so no emulation is involved; do not add a `RUN` to its final stage. `build_push_multiarch` fails if a pushed tag lacks one of the platforms.
 - **Never render the catalog from `./bundle`.** `opm render ./bundle` writes `image: ""`, and OLM cannot install from that entry. Render the pushed image.
 - **The release commit is created through the GitHub API** (`ci-push-commit.sh`). `main` requires signed commits and a commit pushed with git from a runner is unsigned. API-created commits are signed by GitHub. The API keeps the mode of existing files (`env` and `env.sh` are 0755) but cannot add an executable file or change a mode.
 - **The release PR is opened with `RELEASE_PAT`, not the workflow token.** A PR opened with the default workflow token does not trigger CI.
@@ -267,7 +268,8 @@ Secrets cannot be read back. To check a token works, run the workflow that uses 
 - `open-community-prs.sh catalog` has not opened a real PR yet; its title logic was checked against the v0.0.10 catalog branch only by computing the title.
 - The tag `v0.0.9` points at a commit before the 0.0.9 release commit, and `CHANGELOG.md` has no 0.0.9 section. Both are known; do not move the tag without asking.
 - `Makefile` targets from the older manual process (`push-new-images`, `podman-build`, `podman-push`, `index-build`, `index-push`, `digests`, `update-digests`, `catalog-build`) are not part of the release anymore and some no longer match the file layout. Do not use them for a release.
-- Images are built for linux/amd64 only.
+- The catalog image (`quay.io/jooholee/nfs-provisioner-operator-catalog`) is linux/amd64 only, because its Dockerfile runs opm. The OperatorHub catalogs are built upstream and are not affected.
+- The arm64, ppc64le and s390x operator images are cross-compiled and checked for the right binary, but have never been run on such a cluster.
 
 ### Scripts
 

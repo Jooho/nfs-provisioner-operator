@@ -11,6 +11,7 @@
 #   RELEASE_IMAGE_TAG              image tag to push and inspect instead of the version (dry runs)
 #   RELEASE_FETCH_DEPTH            fetch upstream main of the community repos with this depth (CI)
 #   CONTAINER_TOOL                 podman or docker (default: podman if installed, else docker)
+#   RELEASE_PLATFORMS              platforms of the operator and bundle images (default: the four below)
 
 RELEASE_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${RELEASE_SCRIPT_DIR}/../.." && pwd)"
@@ -21,6 +22,10 @@ BUNDLE_IMG_REPO="quay.io/jooholee/${OPERATOR_NAME}-bundle"
 CATALOG_IMG_REPO="quay.io/jooholee/${OPERATOR_NAME}-catalog"
 # Bundle image published by the community-operators-prod pipeline after a bundle PR merges.
 PROD_PIPELINE_IMG_REPO="quay.io/community-operator-pipeline-prod/${OPERATOR_NAME}"
+
+# Platforms the operator and bundle images are built for. The CSV advertises
+# the same list in its operatorframework.io/arch.* labels; keep them in sync.
+RELEASE_PLATFORMS="${RELEASE_PLATFORMS:-linux/amd64,linux/arm64,linux/ppc64le,linux/s390x}"
 
 ENV_FILE="${REPO_ROOT}/env"
 CSV_BASE="${REPO_ROOT}/config/manifests/bases/${OPERATOR_NAME}.clusterserviceversion.yaml"
@@ -81,6 +86,40 @@ container_tool() {
   else
     echo docker
   fi
+}
+
+# Build an image for every platform in RELEASE_PLATFORMS and push it as one
+# multi-arch tag. The Dockerfile must not run anything on the target platform
+# (cross-compile in a BUILDPLATFORM stage), so no emulation is needed.
+#   build_push_multiarch <image> <dockerfile>
+build_push_multiarch() {
+  local image="$1" dockerfile="$2" tool
+  tool="$(container_tool)"
+  if [[ "$tool" == "podman" ]]; then
+    podman manifest rm "$image" &>/dev/null || true
+    # --no-cache: podman's layer cache does not tell target platforms apart.
+    podman build --no-cache --platform "${RELEASE_PLATFORMS}" --manifest "$image" -f "$dockerfile" .
+    podman manifest push --all "$image" "docker://${image}"
+  else
+    # The default docker driver cannot push a multi-platform image.
+    docker buildx inspect nfs-release &>/dev/null \
+      || docker buildx create --name nfs-release --driver docker-container >/dev/null
+    docker buildx build --builder nfs-release --no-cache --platform "${RELEASE_PLATFORMS}" \
+      -f "$dockerfile" -t "$image" --push .
+  fi
+  verify_platforms "$image"
+}
+
+# Fail unless the pushed image has a manifest for every platform in RELEASE_PLATFORMS.
+verify_platforms() {
+  local image="$1" pushed platform
+  pushed="$(skopeo inspect --raw "docker://${image}" \
+    | jq -r '.manifests[]?.platform | select(.os != "unknown") | .os + "/" + .architecture')" \
+    || die "cannot inspect ${image}"
+  for platform in ${RELEASE_PLATFORMS//,/ }; do
+    grep -qx "$platform" <<<"$pushed" || die "${image} has no ${platform} image (pushed: ${pushed//$'\n'/ })"
+  done
+  echo "Platforms of ${image}: ${pushed//$'\n'/ }"
 }
 
 # Fetch upstream main of a community-operators repo into FETCH_HEAD.
