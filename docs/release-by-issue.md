@@ -125,5 +125,5 @@ You can also finish by hand at any point: `/operator-release <version> --finaliz
 - The issue title and body are untrusted input. The workflow passes them through environment variables to `hack/release/parse-issue.sh`, which accepts only a strict `X.Y.Z` version and a `Yes`/`No` flag. The release notes are copied into CHANGELOG.md as text.
 - Actions are pinned to commit SHAs. `operator-sdk` and `opm` are downloaded at pinned versions and checksum-verified (`hack/release/ci-install-tools.sh`).
 - Steps that run code from other repositories (the community-operators catalog tooling) run without any secret in their environment.
-- Commits made by the workflows are signed off (`-s`) as the repository owner but are not GPG-signed.
+- `main` only accepts signed commits. The release commit is created through the GitHub API (`hack/release/ci-push-commit.sh`), so GitHub signs it and it shows as verified. Commits pushed to the community-operators forks are signed off (`-s`) but not signed.
 - No workflow opens a pull request outside this repository.

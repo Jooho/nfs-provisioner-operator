@@ -150,9 +150,10 @@ jobs:
           PRIOR: ${{ steps.preflight.outputs.prior }}
           RELEASE_PAT: ${{ secrets.RELEASE_PAT }}
         run: |
-          # Pushed and opened with the release token, not the workflow token,
-          # so that CI runs on the release PR.
-          git push --quiet "https://x-access-token:${RELEASE_PAT}@github.com/${GITHUB_REPOSITORY}.git" "release-v${VERSION}"
+          # Created and opened with the release token, not the workflow token,
+          # so that CI runs on the release PR. The commit goes through the API
+          # so that it is signed: main only accepts signed commits.
+          GH_TOKEN="$RELEASE_PAT" ./hack/release/ci-push-commit.sh "release-v${VERSION}"
           {
             echo "Version bump, bundle and FBC catalog for v${VERSION} (replaces v${PRIOR})."
             echo ""
