@@ -1,0 +1,40 @@
+name: Release
+description: Start a release. Opening this issue builds and pushes the images and opens the release PR.
+title: "Release vX.Y.Z"
+labels: ["release"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Only issues opened by the repository owner start a release.
+        See [docs/release-by-issue.md](../blob/main/docs/release-by-issue.md) for what happens next.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Version to release, X.Y.Z. Must be higher than the current VERSION in the env file.
+      placeholder: "0.0.10"
+    validations:
+      required: true
+  - type: dropdown
+    id: dry-run
+    attributes:
+      label: Dry run
+      description: A dry run pushes the images under the tag "dryrun" and reports the result here. No branch, PR, tag or release is created.
+      options:
+        - "No"
+        - "Yes"
+      default: 0
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Release notes
+      description: CHANGELOG section body (Keep a Changelog style). Leave empty to generate it from the commits since the previous release.
+      placeholder: |
+        ### Added
+
+        - ...
+    validations:
+      required: false

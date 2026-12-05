@@ -1,0 +1,210 @@
+name: Release - Prepare
+
+# Stage 1 of the issue-driven release (docs/release-by-issue.md).
+# A "Release" issue opened by the repository owner bumps the version, pushes
+# the operator, bundle and catalog images and opens the release PR.
+#
+# The issue title and body are untrusted input. They are only ever passed
+# through environment variables and parsed by hack/release/parse-issue.sh,
+# never interpolated into a script.
+
+on:
+  issues:
+    types: [opened, reopened]
+
+permissions:
+  contents: read
+
+# 'shell: bash' makes every step run with -eo pipefail.
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Build images and open release PR
+    if: >-
+      contains(github.event.issue.labels.*.name, 'release') &&
+      github.event.issue.user.login == github.repository_owner &&
+      github.event.sender.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE_NUMBER: ${{ github.event.issue.number }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      CONTAINER_TOOL: docker
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Read the release issue
+        id: issue
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          printf '%s\n' "$ISSUE_BODY" > "$RUNNER_TEMP/issue-body.md"
+          ./hack/release/parse-issue.sh "$RUNNER_TEMP/issue-body.md" "$RUNNER_TEMP/release-notes.md" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Preflight
+        id: preflight
+        env:
+          VERSION: ${{ steps.issue.outputs.version }}
+          DRY_RUN: ${{ steps.issue.outputs.dry_run }}
+        run: |
+          prior="$(grep -E '^export VERSION=' env | head -1 | cut -d= -f2-)"
+          echo "prior=${prior}" >> "$GITHUB_OUTPUT"
+          echo "Releasing v${VERSION} (replaces v${prior}), dry run: ${DRY_RUN}"
+          if [[ "$DRY_RUN" != "true" ]]; then
+            remote="https://github.com/${GITHUB_REPOSITORY}.git"
+            if [[ -n "$(git ls-remote --heads "$remote" "release-v${VERSION}")" ]]; then
+              echo "::error::branch release-v${VERSION} already exists. Delete it to start over."
+              exit 1
+            fi
+            if [[ -n "$(git ls-remote --tags "$remote" "v${VERSION}")" ]]; then
+              echo "::error::tag v${VERSION} already exists."
+              exit 1
+            fi
+          fi
+
+      - name: Comment - started
+        env:
+          VERSION: ${{ steps.issue.outputs.version }}
+          PRIOR: ${{ steps.preflight.outputs.prior }}
+          DRY_RUN: ${{ steps.issue.outputs.dry_run }}
+        run: |
+          mode="release"
+          if [[ "$DRY_RUN" == "true" ]]; then mode="dry run"; fi
+          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --body "Started ${mode} of v${VERSION} (replaces v${PRIOR}): ${RUN_URL}"
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+
+      - name: Install release tools
+        run: |
+          ./hack/release/ci-install-tools.sh "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Unit tests
+        run: go test ./pkg/... -timeout 2m -count=1
+
+      - name: Bump version and changelog
+        env:
+          VERSION: ${{ steps.issue.outputs.version }}
+          PRIOR: ${{ steps.preflight.outputs.prior }}
+          OWNER: ${{ github.repository_owner }}
+          OWNER_ID: ${{ github.repository_owner_id }}
+        run: |
+          git config user.name "$OWNER"
+          git config user.email "${OWNER_ID}+${OWNER}@users.noreply.github.com"
+          git switch -c "release-v${VERSION}"
+          make bump-version NEW_VERSION="$VERSION" PRIOR_VERSION="$PRIOR" > "$RUNNER_TEMP/bump.log" 2>&1 \
+            || { cat "$RUNNER_TEMP/bump.log"; exit 1; }
+          grep -E '^(===|---|ERROR)' "$RUNNER_TEMP/bump.log" || true
+          make release-changelog NOTES_FILE="$RUNNER_TEMP/release-notes.md"
+
+      - name: Log in to quay.io
+        env:
+          QUAY_USERNAME: ${{ secrets.QUAY_USERNAME }}
+          QUAY_PASSWORD: ${{ secrets.QUAY_PASSWORD }}
+        run: echo "$QUAY_PASSWORD" | docker login quay.io -u "$QUAY_USERNAME" --password-stdin
+
+      - name: Build and push images
+        env:
+          PRIOR: ${{ steps.preflight.outputs.prior }}
+          DRY_RUN: ${{ steps.issue.outputs.dry_run }}
+        run: |
+          if [[ "$DRY_RUN" == "true" ]]; then export RELEASE_IMAGE_TAG=dryrun; fi
+          make release-images PRIOR_VERSION="$PRIOR"
+
+      - name: Commit
+        env:
+          VERSION: ${{ steps.issue.outputs.version }}
+        run: |
+          git add env env.sh bundle/ bundle.Dockerfile catalog/ config/ CHANGELOG.md
+          unexpected="$(git status --porcelain --untracked-files=no | grep -v '^[MADR]  ' || true)"
+          if [[ -n "$unexpected" ]]; then
+            echo "::error::unexpected changes outside the release files"
+            echo "$unexpected"
+            exit 1
+          fi
+          git commit --quiet -s -m "release: v${VERSION}"
+          git show --stat --format='%h %s' HEAD | tee "$RUNNER_TEMP/commit-stat.txt"
+
+      - name: Push branch and open release PR
+        id: pr
+        if: steps.issue.outputs.dry_run != 'true'
+        env:
+          VERSION: ${{ steps.issue.outputs.version }}
+          PRIOR: ${{ steps.preflight.outputs.prior }}
+          RELEASE_PAT: ${{ secrets.RELEASE_PAT }}
+        run: |
+          # Pushed and opened with the release token, not the workflow token,
+          # so that CI runs on the release PR.
+          git push --quiet "https://x-access-token:${RELEASE_PAT}@github.com/${GITHUB_REPOSITORY}.git" "release-v${VERSION}"
+          {
+            echo "Version bump, bundle and FBC catalog for v${VERSION} (replaces v${PRIOR})."
+            echo ""
+            echo "Images are already on quay.io under the tag \`${VERSION}\`:"
+            echo "- quay.io/jooholee/nfs-provisioner-operator"
+            echo "- quay.io/jooholee/nfs-provisioner-operator-bundle"
+            echo "- quay.io/jooholee/nfs-provisioner-operator-catalog"
+            echo ""
+            echo "Merging this PR creates the v${VERSION} tag and GitHub Release and pushes the community-operators branches."
+            echo ""
+            echo "Release issue: #${ISSUE_NUMBER}"
+          } > "$RUNNER_TEMP/pr-body.md"
+          url="$(GH_TOKEN="$RELEASE_PAT" gh pr create --repo "$GITHUB_REPOSITORY" \
+            --base main --head "release-v${VERSION}" \
+            --title "release: v${VERSION}" --body-file "$RUNNER_TEMP/pr-body.md")"
+          echo "url=${url}" >> "$GITHUB_OUTPUT"
+
+      - name: Comment - result
+        env:
+          VERSION: ${{ steps.issue.outputs.version }}
+          DRY_RUN: ${{ steps.issue.outputs.dry_run }}
+          PR_URL: ${{ steps.pr.outputs.url }}
+        run: |
+          tag="$VERSION"
+          if [[ "$DRY_RUN" == "true" ]]; then tag="dryrun"; fi
+          {
+            if [[ "$DRY_RUN" == "true" ]]; then
+              echo "Dry run of v${VERSION} passed. Nothing was committed to the repository."
+            else
+              echo "Release PR: ${PR_URL}"
+              echo ""
+              echo "Review and merge it to publish v${VERSION}."
+            fi
+            echo ""
+            echo "Images pushed:"
+            echo "- quay.io/jooholee/nfs-provisioner-operator:${tag}"
+            echo "- quay.io/jooholee/nfs-provisioner-operator-bundle:${tag}"
+            echo "- quay.io/jooholee/nfs-provisioner-operator-catalog:${tag}"
+            echo ""
+            echo "Release commit:"
+            echo '```'
+            cat "$RUNNER_TEMP/commit-stat.txt"
+            echo '```'
+            if [[ "$DRY_RUN" == "true" ]]; then
+              echo ""
+              echo "Close this issue. To release for real, open a new one with Dry run set to No."
+            fi
+          } > "$RUNNER_TEMP/comment.md"
+          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/comment.md"
+
+      - name: Comment - failed
+        if: failure()
+        run: |
+          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --body "Release preparation failed: ${RUN_URL}. Fix the cause, then close and reopen this issue to retry."
