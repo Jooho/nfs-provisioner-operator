@@ -26,8 +26,9 @@ Go 1.24 (as specified in go.mod): Follow standard conventions
 - 001-production-refactor: Added Go 1.24 (as specified in go.mod)
 
 <!-- MANUAL ADDITIONS START -->
-<!-- MANUAL ADDITIONS END -->
 
 ## Agent Guide
 
 Release workflow, scripts and rules for agents: @AGENTS.md
+
+<!-- MANUAL ADDITIONS END -->
