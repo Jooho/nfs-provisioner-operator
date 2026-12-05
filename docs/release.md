@@ -183,8 +183,9 @@ The `prepare-*` scripts only create a branch and stage files. They never commit,
 
 ```bash
 # Open the upstream PRs from branches that are already pushed to the forks
-./hack/release/open-community-prs.sh bundle 0.0.10
-./hack/release/open-community-prs.sh catalog 0.0.10
+# (version defaults to VERSION in the env file)
+./hack/release/open-community-prs.sh bundle
+./hack/release/open-community-prs.sh catalog
 ```
 
 ## Verification Before Release

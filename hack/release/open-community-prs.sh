@@ -8,8 +8,11 @@
 # asks for confirmation unless --yes is given.
 #
 # Usage:
-#   ./hack/release/open-community-prs.sh bundle  <VERSION> [--yes]
-#   ./hack/release/open-community-prs.sh catalog <VERSION> [--yes]
+#   ./hack/release/open-community-prs.sh bundle  [VERSION] [--yes]
+#   ./hack/release/open-community-prs.sh catalog [VERSION] [--yes]
+#
+# VERSION defaults to the VERSION in the env file, which is the released
+# version once the release PR is merged.
 #
 #   bundle   one PR in k8s-operatorhub/community-operators and one in
 #            redhat-openshift-ecosystem/community-operators-prod, from the
@@ -25,17 +28,26 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 usage() {
-  echo "Usage: $0 <bundle|catalog> <VERSION> [--yes]"
+  echo "Usage: $0 <bundle|catalog> [VERSION] [--yes]"
   exit 1
 }
 
-[[ $# -ge 2 && $# -le 3 ]] || usage
+[[ $# -ge 1 ]] || usage
 KIND="$1"
-VERSION="$2"
+shift
+VERSION=""
 ASSUME_YES=false
-if [[ $# -eq 3 ]]; then
-  [[ "$3" == "--yes" ]] || usage
-  ASSUME_YES=true
+for arg in "$@"; do
+  case "$arg" in
+    --yes) ASSUME_YES=true ;;
+    -*) usage ;;
+    *) [[ -z "$VERSION" ]] || usage; VERSION="$arg" ;;
+  esac
+done
+[[ "$KIND" == "bundle" || "$KIND" == "catalog" ]] || usage
+if [[ -z "$VERSION" ]]; then
+  VERSION="$(env_value VERSION)"
+  echo "Using VERSION ${VERSION} from the env file"
 fi
 validate_semver "$VERSION"
 require_tools gh jq
