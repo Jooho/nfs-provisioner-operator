@@ -29,8 +29,10 @@ CATALOG_DIR="${REPO_ROOT}/catalog/${OPERATOR_NAME}"
 
 K8S_COMMUNITY_OPERATORS_DIR="${K8S_COMMUNITY_OPERATORS_DIR:-${HOME}/temp/20260213_SPECKIT/k8s-community-operators}"
 COMMUNITY_OPERATORS_PROD_DIR="${COMMUNITY_OPERATORS_PROD_DIR:-${HOME}/temp/20260213_SPECKIT/community-operators-prod}"
-K8S_COMMUNITY_OPERATORS_UPSTREAM="https://github.com/k8s-operatorhub/community-operators.git"
-COMMUNITY_OPERATORS_PROD_UPSTREAM="https://github.com/redhat-openshift-ecosystem/community-operators-prod.git"
+# Repositories the release branches are cut from. CI points these at the forks
+# after syncing them with upstream.
+K8S_COMMUNITY_OPERATORS_UPSTREAM="${K8S_COMMUNITY_OPERATORS_UPSTREAM:-https://github.com/k8s-operatorhub/community-operators.git}"
+COMMUNITY_OPERATORS_PROD_UPSTREAM="${COMMUNITY_OPERATORS_PROD_UPSTREAM:-https://github.com/redhat-openshift-ecosystem/community-operators-prod.git}"
 
 if [[ -n "${RELEASE_GO_BIN:-}" ]]; then
   export PATH="${RELEASE_GO_BIN}:${PATH}"
