@@ -62,15 +62,19 @@ Wait for all checks to pass. Do NOT proceed if anything fails.
 # Full release: build images + FBC catalog + submit PRs
 /operator-release 0.0.10
 
-# Or just build without PRs
+# Or skip the community-operators PRs
 /operator-release 0.0.10 --skip-pr
+
+# After the PRs merge: git tag, GitHub Release, prod catalog PR
+/operator-release 0.0.10 --finalize
 ```
 
 This will:
 1. Update version in `env`, CSV, bundle
 2. Build and push operator, bundle, catalog images to quay.io
 3. Update FBC catalog (`catalog/`)
-4. Submit PRs to both:
+4. Open a release PR to this repo
+5. Submit bundle PRs to both:
    - [k8s-operatorhub/community-operators](https://github.com/k8s-operatorhub/community-operators) (OperatorHub.io)
    - [redhat-openshift-ecosystem/community-operators-prod](https://github.com/redhat-openshift-ecosystem/community-operators-prod) (OpenShift OperatorHub)
 
