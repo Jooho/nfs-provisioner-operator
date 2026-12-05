@@ -6,3 +6,5 @@ entries:
   - name: nfs-provisioner-operator.v0.0.8
   - name: nfs-provisioner-operator.v0.0.9
     replaces: nfs-provisioner-operator.v0.0.8
+  - name: nfs-provisioner-operator.v0.0.10
+    replaces: nfs-provisioner-operator.v0.0.9
