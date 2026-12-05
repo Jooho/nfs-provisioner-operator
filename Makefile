@@ -349,3 +349,15 @@ bump-version: ## Bump version references across the project
 .PHONY: validate-release
 validate-release: ## Check all release prerequisites
 	./hack/release/validate-release.sh
+
+.PHONY: release-digest
+release-digest: ## Pin the pushed operator image digest and regenerate the bundle
+	./hack/release/update-digest.sh $(VERSION)
+
+.PHONY: release-catalog
+release-catalog: ## Add the pushed bundle image to the FBC catalog
+	@if [ -z "$(PRIOR_VERSION)" ]; then \
+		echo "Usage: make release-catalog PRIOR_VERSION=0.0.9"; \
+		exit 1; \
+	fi
+	./hack/release/update-catalog.sh $(VERSION) $(PRIOR_VERSION)

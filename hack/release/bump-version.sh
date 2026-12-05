@@ -11,8 +11,8 @@
 
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+# shellcheck source=hack/release/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 # ─── Argument parsing ─────────────────────────────────────────────────
 DRY_RUN=false
@@ -36,14 +36,6 @@ done
 
 # ─── Validation functions ─────────────────────────────────────────────
 
-validate_semver() {
-  local version="$1"
-  if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    echo "ERROR: Invalid version format: '$version' (expected: X.Y.Z)"
-    exit 1
-  fi
-}
-
 validate_version_order() {
   local prior="$1"
   local new="$2"
@@ -63,24 +55,12 @@ validate_version_order() {
 
 validate_current_version() {
   local prior="$1"
-  local env_file="${REPO_ROOT}/env"
-
   local current
-  current=$(grep -E '^export VERSION=' "$env_file" | head -1 | cut -d= -f2)
+  current=$(env_value VERSION)
 
   if [[ "$current" != "$prior" ]]; then
     echo "ERROR: PRIOR_VERSION ($prior) does not match current VERSION ($current) in env file"
     exit 1
-  fi
-}
-
-# ─── sed compatibility (macOS vs Linux) ───────────────────────────────
-
-_sed_i() {
-  if [[ "$(uname)" == "Darwin" ]]; then
-    sed -i '' "$@"
-  else
-    sed -i "$@"
   fi
 }
 
@@ -134,18 +114,20 @@ echo "--- Syncing env → env.sh ---"
 cp "${REPO_ROOT}/env" "${REPO_ROOT}/env.sh"
 
 echo "--- Updating CSV replaces field ---"
-CSV_BASE="${REPO_ROOT}/config/manifests/bases/nfs-provisioner-operator.clusterserviceversion.yaml"
 _sed_i "s/replaces: nfs-provisioner-operator\.v.*/replaces: nfs-provisioner-operator.v${PRIOR_VERSION}/" "$CSV_BASE"
 
 echo "--- Running 'make bundle' ---"
 cd "${REPO_ROOT}"
-PATH="${HOME}/dev/lang/go/bin:${PATH}" make bundle VERSION="${NEW_VERSION}" 2>&1 | tail -5
+make bundle VERSION="${NEW_VERSION}" 2>&1 | tail -5
 
 echo "--- Syncing CRDs to bundle ---"
 cp "${REPO_ROOT}/config/crd/bases/"*.yaml "${REPO_ROOT}/bundle/manifests/"
 
 echo ""
 echo "=== Version bump complete: v${PRIOR_VERSION} → v${NEW_VERSION} ==="
+echo ""
+echo "NOTE: the bundle still pins the v${PRIOR_VERSION} operator image digest."
+echo "      Run update-digest.sh after pushing the operator image, before building the bundle image."
 echo ""
 echo "--- Changed files ---"
 cd "${REPO_ROOT}"
