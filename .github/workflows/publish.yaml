@@ -1,8 +1,18 @@
 name: Publish
 
+# Runs only when something that goes into the operator image changes.
 on:
   push:
     branches: [main]
+    paths:
+      - "Dockerfile"
+      - "go.mod"
+      - "go.sum"
+      - "cmd/**"
+      - "api/**"
+      - "controllers/**"
+      - "pkg/**"
+      - ".github/workflows/publish.yaml"
 
 env:
   OPERATOR_IMG: quay.io/jooholee/nfs-provisioner-operator

@@ -1,9 +1,34 @@
 name: E2E Tests
 
+# Runs only when the operator image inputs, the deployed manifests or the tests change.
 on:
   push:
     branches: [main]
+    paths:
+      - "Dockerfile"
+      - "go.mod"
+      - "go.sum"
+      - "cmd/**"
+      - "api/**"
+      - "controllers/**"
+      - "pkg/**"
+      - "config/**"
+      - "test/**"
+      - ".github/kind-config.yaml"
+      - ".github/workflows/e2e.yaml"
   pull_request:
+    paths:
+      - "Dockerfile"
+      - "go.mod"
+      - "go.sum"
+      - "cmd/**"
+      - "api/**"
+      - "controllers/**"
+      - "pkg/**"
+      - "config/**"
+      - "test/**"
+      - ".github/kind-config.yaml"
+      - ".github/workflows/e2e.yaml"
 
 env:
   OPERATOR_IMG: quay.io/jooholee/nfs-provisioner-operator
