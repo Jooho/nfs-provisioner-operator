@@ -12,16 +12,16 @@ function contains {
 }
 
 target=$1
-podman pull k8s.gcr.io/sig-storage/nfs-provisioner:${NFS_SERVER_VERSION}
+podman pull registry.k8s.io/sig-storage/nfs-provisioner:${NFS_SERVER_VERSION}
 if [[ $? == 0 ]];then
-    NEW_NFS_SERVER_PINNED_DIGESTS=$(podman images --digests| grep k8s.gcr.io/sig-storage/nfs-provisioner|grep ${NFS_SERVER_VERSION}| awk '{print $3}')
+    NEW_NFS_SERVER_PINNED_DIGESTS=$(podman images --digests| grep registry.k8s.io/sig-storage/nfs-provisioner|grep ${NFS_SERVER_VERSION}| awk '{print $3}')
 
     if [[ ${NFS_SERVER_PINNED_DIGESTS} != ${NEW_NFS_SERVER_PINNED_DIGESTS} ]];then
       sed "s/export NFS_SERVER_PINNED_DIGESTS=.*/export NFS_SERVER_PINNED_DIGESTS=${NEW_NFS_SERVER_PINNED_DIGESTS}/g" -i env.sh
       echo "env.sh is updated for NFS_SERVER_PINNED_DIGESTS"
     fi
 else 
-  echo "[ERROR] k8s.gcr.io/sig-storage/nfs-provisioner:${NFS_SERVER_VERSION} does not exist"
+  echo "[ERROR] registry.k8s.io/sig-storage/nfs-provisioner:${NFS_SERVER_VERSION} does not exist"
   exit 1
 fi
 

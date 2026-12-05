@@ -126,7 +126,7 @@ if err := validator.Validate(nfsProvisioner); err != nil {
 **Default Values**:
 - `storageSize`: "10Gi"
 - `scForNFSProvisioner`: "nfs"
-- `nfsImageConfiguration.image`: k8s.gcr.io/sig-storage/nfs-provisioner:...
+- `nfsImageConfiguration.image`: registry.k8s.io/sig-storage/nfs-provisioner:...
 - `nfsImageConfiguration.imagePullPolicy`: "IfNotPresent"
 
 **Key Feature**: Idempotent - calling ApplyDefaults multiple times has no additional effect

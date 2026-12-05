@@ -10,8 +10,8 @@ sleep 5
 # Update tag 
 cp ./hack/templates/nfs-hostpath.yaml /tmp/nfs-hostpath.yaml
 cp ./hack/templates/nfs.yaml /tmp/nfs.yaml
-sed -i "s/k8s.gcr.io\/sig-storage\/nfs-provisioner*/k8s.gcr.io\/sig-storage\/nfs-provisioner@${NFS_SERVER_PINNED_DIGESTS}/g" ./tmp/nfs-hostpath.yaml
-sed -i "s/k8s.gcr.io\/sig-storage\/nfs-provisioner*/k8s.gcr.io\/sig-storage\/nfs-provisioner@${NFS_SERVER_PINNED_DIGESTS}/g" ./tmp/templates/nfs.yaml
+sed -i "s/registry.k8s.io\/sig-storage\/nfs-provisioner*/registry.k8s.io\/sig-storage\/nfs-provisioner@${NFS_SERVER_PINNED_DIGESTS}/g" ./tmp/nfs-hostpath.yaml
+sed -i "s/registry.k8s.io\/sig-storage\/nfs-provisioner*/registry.k8s.io\/sig-storage\/nfs-provisioner@${NFS_SERVER_PINNED_DIGESTS}/g" ./tmp/templates/nfs.yaml
 
 # NFS Operator Namespace
 oc project ${NAMESPACE}
