@@ -48,7 +48,7 @@ Every stage comments on the release issue: what it did, the links you need, or t
 ## What Stays Manual, and Why
 
 - **Merging the release PR.** This is the approval for the tag, the GitHub Release and everything that follows. Nothing public except the images exists before it.
-- **Opening the three upstream PRs.** The workflows push a branch to your fork and post a link with the title and body prefilled; you click "Create pull request". The release token is limited to three repositories you own and cannot open PRs elsewhere. That is deliberate: a broader token would have write access to every repository your account can reach.
+- **Opening the three upstream PRs.** The workflows push a branch to your fork and post a link with the title and body prefilled; you click "Create pull request". From a terminal, `./hack/release/open-community-prs.sh bundle <version>` and `./hack/release/open-community-prs.sh catalog <version>` do the same with your own `gh` login. The release token is limited to three repositories you own and cannot open PRs elsewhere. That is deliberate: a broader token would have write access to every repository your account can reach.
 
 ## The Release Issue
 
