@@ -6,7 +6,7 @@ Get the NFS Provisioner Operator running on your cluster without OLM. This guide
 
 - Kubernetes 1.30+ or OpenShift 4.19+ cluster
 - kubectl or oc CLI
-- Go 1.24+ (for building from source)
+- Go 1.26+ (for building from source)
 
 ## Option 1: Quick Deploy from Source
 

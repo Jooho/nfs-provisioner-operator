@@ -27,7 +27,7 @@ Follow-up TODOs: None
 
 - Follow official Go code review standards and effective Go guidelines
 - Use `gofmt` and `golangci-lint` for consistent formatting and linting
-- Maintain Go version consistency: use Go 1.24 as specified in go.mod
+- Maintain Go version consistency: use the Go version specified in go.mod
 - Set `PATH=~/dev/lang/go/bin:$PATH` when custom Go installation required
 - All exported functions, types, and packages MUST have godoc comments
 - Avoid premature optimization; clarity over cleverness
