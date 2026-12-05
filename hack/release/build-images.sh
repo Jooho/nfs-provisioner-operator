@@ -5,6 +5,9 @@
 # The images reference each other, so the order is fixed:
 #   operator image -> pin its digest -> bundle image -> render catalog -> catalog image
 #
+# The operator and bundle images are multi-arch (RELEASE_PLATFORMS in common.sh).
+# The catalog image is built for the host platform only: its Dockerfile runs opm.
+#
 # Run after bump-version. Every step can be re-run; pushed tags are overwritten.
 # Requires a registry login for the container tool.
 #
@@ -43,15 +46,13 @@ CATALOG_IMG="${CATALOG_IMG_REPO}:${TAG}"
 cd "${REPO_ROOT}"
 
 echo "=== [1/5] Operator image: ${OPERATOR_IMG} ==="
-"$TOOL" build --no-cache -t "${OPERATOR_IMG}" .
-"$TOOL" push "${OPERATOR_IMG}"
+build_push_multiarch "${OPERATOR_IMG}" Dockerfile
 
 echo "=== [2/5] Pin operator digest, regenerate bundle ==="
 "${RELEASE_SCRIPT_DIR}/update-digest.sh" "$NEW_VERSION"
 
 echo "=== [3/5] Bundle image: ${BUNDLE_IMG} ==="
-"$TOOL" build -f bundle.Dockerfile -t "${BUNDLE_IMG}" .
-"$TOOL" push "${BUNDLE_IMG}"
+build_push_multiarch "${BUNDLE_IMG}" bundle.Dockerfile
 
 echo "=== [4/5] Render catalog ==="
 "${RELEASE_SCRIPT_DIR}/update-catalog.sh" "$NEW_VERSION" "$PRIOR_VERSION"

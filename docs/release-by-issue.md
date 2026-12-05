@@ -70,6 +70,8 @@ Runs `go test ./pkg/...`, `make bump-version`, `make release-changelog` and `mak
 
 `make release-images` pushes in a fixed order, because each image references the previous one: operator image, pin its digest in the bundle, bundle image, render the catalog from the pushed bundle, catalog image.
 
+The operator and bundle images are pushed for linux/amd64, arm64, ppc64le and s390x under one tag. The catalog image is amd64 only.
+
 It refuses to start if the branch `release-v<version>` or the tag `v<version>` already exists.
 
 ### 2. Publish
