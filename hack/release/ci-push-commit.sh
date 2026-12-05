@@ -32,9 +32,16 @@ BASE_SHA="$(git rev-parse HEAD~1)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-# The API cannot set file modes, so refuse anything but regular files.
-if git diff --raw HEAD~1 HEAD | awk '{print $2}' | grep -qvE '^(100644|000000)$'; then
-  die "the commit contains files that are not regular 0644 files"
+# The API keeps the mode of a file that already exists and creates new files
+# as 0644. It cannot change a mode, so refuse commits that would need that.
+if git diff --raw --no-renames HEAD~1 HEAD | awk '
+     { old = substr($1, 2); new = $2 }
+     new == "000000" { next }                    # deleted
+     old == "000000" && new == "100644" { next } # added as a regular file
+     old == new { next }                         # modified, same mode
+     { bad = 1 }
+     END { exit !bad }'; then
+  die "the commit adds a non-0644 file or changes a file mode; the API cannot do that"
 fi
 
 : > "$WORK/additions.jsonl"
