@@ -1,0 +1,213 @@
+name: Release - Publish
+
+# Stage 2 of the issue-driven release (docs/release-by-issue.md).
+# Merging the release PR creates the tag and the GitHub Release and pushes
+# the bundle branches to the community-operators forks.
+#
+# This workflow never opens a pull request in a repository it does not own.
+# It pushes a branch to the fork and posts a link; opening the upstream PR is
+# a manual click.
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+  # Retry: publishes the version that is in the env file on main.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 'shell: bash' makes every step run with -eo pipefail.
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  OPERATOR_NAME: nfs-provisioner-operator
+
+jobs:
+  publish:
+    name: Tag, GitHub Release, community branches
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner) ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.merged == true &&
+       startsWith(github.event.pull_request.head.ref, 'release-v') &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      issues: write
+    env:
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      RELEASE_FETCH_DEPTH: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Resolve version and release issue
+        id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          version="$(grep -E '^export VERSION=' env | head -1 | cut -d= -f2-)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::bad VERSION in env"; exit 1; }
+          prior="$(grep -oE "replaces: ${OPERATOR_NAME}\.v[0-9]+\.[0-9]+\.[0-9]+$" \
+            "config/manifests/bases/${OPERATOR_NAME}.clusterserviceversion.yaml" | sed 's/.*\.v//')"
+          [[ -n "$prior" ]] || { echo "::error::no replaces field in the CSV"; exit 1; }
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" && "$HEAD_REF" != "release-v${version}" ]]; then
+            echo "::error::branch ${HEAD_REF} does not match VERSION ${version} in env"
+            exit 1
+          fi
+
+          # The release PR body ends with 'Release issue: #N'. On a manual
+          # run, look for the open release issue of this version instead.
+          issue="$(printf '%s\n' "$PR_BODY" | grep -oE '^Release issue: #[0-9]+' | grep -oE '[0-9]+$' | head -1 || true)"
+          if [[ -z "$issue" ]]; then
+            issue="$(gh issue list --repo "$GITHUB_REPOSITORY" --label release --state open --author "$OWNER" \
+              --json number,title --jq "[.[] | select(.title | test(\"v${version}\$\"))][0].number // empty")"
+          fi
+
+          {
+            echo "version=${version}"
+            echo "prior=${prior}"
+            echo "issue=${issue}"
+            echo "sha=$(git rev-parse HEAD)"
+          } | tee -a "$GITHUB_OUTPUT"
+
+      - name: Tag and GitHub Release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          SHA: ${{ steps.meta.outputs.sha }}
+        run: |
+          if gh release view "v${VERSION}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release v${VERSION} already exists"
+          else
+            awk -v v="$VERSION" '
+              index($0, "## [" v "]") == 1 { found = 1; next }
+              /^## \[/ { found = 0 }
+              found
+            ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+            # Creates the tag v<version> on the release commit.
+            gh release create "v${VERSION}" --repo "$GITHUB_REPOSITORY" --target "$SHA" \
+              --title "v${VERSION}" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+          echo "url=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/v${VERSION}" >> "$GITHUB_OUTPUT"
+
+      # Bring main of the forks up to upstream. The branches are then cut from
+      # the fork's main, so they can be pushed from a shallow clone.
+      - name: Sync forks with upstream
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PAT }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          gh repo sync "${OWNER}/k8s-community-operators" --branch main
+          gh repo sync "${OWNER}/community-operators-prod" --branch main
+
+      # No secrets in this step: it runs the staging script inside the clones.
+      - name: Stage bundle in the community-operators forks
+        id: stage
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          OWNER: ${{ github.repository_owner }}
+          OWNER_ID: ${{ github.repository_owner_id }}
+        run: |
+          staged=""
+          for target in k8s prod; do
+            if [[ "$target" == "k8s" ]]; then
+              fork="${OWNER}/k8s-community-operators"; upstream="k8s-operatorhub/community-operators"
+            else
+              fork="${OWNER}/community-operators-prod"; upstream="redhat-openshift-ecosystem/community-operators-prod"
+            fi
+            # Already merged upstream: nothing to do for this target.
+            if curl -fsS -o /dev/null "https://raw.githubusercontent.com/${upstream}/main/operators/${OPERATOR_NAME}/${VERSION}/metadata/annotations.yaml" 2>/dev/null; then
+              echo "${upstream} already has ${VERSION}, skipping"
+              continue
+            fi
+            dir="$RUNNER_TEMP/fork-${target}"
+            git clone --quiet --depth 1 "https://github.com/${fork}.git" "$dir"
+            git -C "$dir" config user.name "$OWNER"
+            git -C "$dir" config user.email "${OWNER_ID}+${OWNER}@users.noreply.github.com"
+            K8S_COMMUNITY_OPERATORS_DIR="$dir" COMMUNITY_OPERATORS_PROD_DIR="$dir" \
+              K8S_COMMUNITY_OPERATORS_UPSTREAM="https://github.com/${fork}.git" \
+              COMMUNITY_OPERATORS_PROD_UPSTREAM="https://github.com/${fork}.git" \
+              ./hack/release/prepare-community-bundle.sh "$target" "$VERSION"
+            git -C "$dir" commit --quiet -s -m "operator ${OPERATOR_NAME} (${VERSION})"
+            staged="${staged} ${target}"
+          done
+          echo "staged=${staged# }" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Push branches to the forks
+        if: steps.stage.outputs.staged != ''
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          PRIOR: ${{ steps.meta.outputs.prior }}
+          STAGED: ${{ steps.stage.outputs.staged }}
+          OWNER: ${{ github.repository_owner }}
+          RELEASE_PAT: ${{ secrets.RELEASE_PAT }}
+        run: |
+          branch="${OPERATOR_NAME}-${VERSION}"
+          title="operator ${OPERATOR_NAME} (${VERSION})"
+          : > "$RUNNER_TEMP/links.md"
+          for target in $STAGED; do
+            if [[ "$target" == "k8s" ]]; then
+              fork_repo="k8s-community-operators"; upstream="k8s-operatorhub/community-operators"
+              body="Upgrade from ${PRIOR}. See CSV for details."
+            else
+              fork_repo="community-operators-prod"; upstream="redhat-openshift-ecosystem/community-operators-prod"
+              body="Upgrade from ${PRIOR}. Catalog update follows in a separate PR."
+            fi
+            git -C "$RUNNER_TEMP/fork-${target}" push --quiet --force \
+              "https://x-access-token:${RELEASE_PAT}@github.com/${OWNER}/${fork_repo}.git" "HEAD:refs/heads/${branch}"
+            q_title="$(jq -rn --arg s "$title" '$s|@uri')"
+            q_body="$(jq -rn --arg s "$body" '$s|@uri')"
+            echo "- [Open the PR in ${upstream}](https://github.com/${upstream}/compare/main...${OWNER}:${fork_repo}:${branch}?expand=1&title=${q_title}&body=${q_body})" \
+              >> "$RUNNER_TEMP/links.md"
+          done
+          cat "$RUNNER_TEMP/links.md"
+
+      - name: Comment - result
+        if: steps.meta.outputs.issue != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ steps.meta.outputs.issue }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          RELEASE_URL: ${{ steps.release.outputs.url }}
+          STAGED: ${{ steps.stage.outputs.staged }}
+        run: |
+          {
+            echo "v${VERSION} is published: ${RELEASE_URL}"
+            echo ""
+            if [[ -n "$STAGED" ]]; then
+              echo "The bundle branches are pushed to the forks. Open the upstream PRs (title and body are prefilled):"
+              echo ""
+              cat "$RUNNER_TEMP/links.md"
+              echo ""
+              echo "After the community-operators-prod bundle PR is merged, the catalog branch is prepared automatically and a link is posted here."
+            else
+              echo "Both community-operators repositories already have ${VERSION}; no branch was pushed."
+            fi
+          } > "$RUNNER_TEMP/comment.md"
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/comment.md"
+
+      - name: Comment - failed
+        if: failure() && steps.meta.outputs.issue != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ steps.meta.outputs.issue }}
+        run: |
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" \
+            --body "Publishing failed: ${RUN_URL}. Fix the cause, then re-run the 'Release - Publish' workflow from the Actions tab."
