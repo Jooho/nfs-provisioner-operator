@@ -45,7 +45,7 @@ type NFSProvisionerStatus struct {
 // ImageConfiguration holds configuration of the image to use
 type ImageConfiguration struct {
 	// Set nfs provisioner operator image
-	// +kubebuilder:default="k8s.gcr.io/sig-storage/nfs-provisioner@sha256:e943bb77c7df05ebdc8c7888b2db289b13bf9f012d6a3a5a74f14d4d5743d439"
+	// +kubebuilder:default="registry.k8s.io/sig-storage/nfs-provisioner@sha256:c825f3d5e28bde099bd7a3daace28772d412c9157ad47fa752a9ad0baafc118d"
 	// +operator-sdk:csv:customresourcedefinitions:type=spec,displayName="NFS Provisioner Image",xDescriptors={"urn:alm:descriptor:com.tectonic.ui:text"}
 	Image *string `json:"image"`
 	// Image PullPolicy is for nfs provisioner operator image.

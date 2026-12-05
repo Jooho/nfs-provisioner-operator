@@ -273,11 +273,11 @@ update-digests:
 digests: 
 	sed "s/.*containerImage.*/    containerImage: quay.io\/jooholee\/nfs-provisioner-operator@${NFS_OPERATOR_PINNED_DIGESTS}/g" -i ./config/manifests/bases/nfs-provisioner-operator.clusterserviceversion.yaml
 	sed -i "s/.*newTag.*/  newTag: ${NFS_OPERATOR_PINNED_DIGESTS}/g" ./config/manager/kustomization.yaml
-	sed -i "s/k8s.gcr.io\/sig-storage\/nfs-provisioner\([^,]\+\)/k8s.gcr.io\/sig-storage\/nfs-provisioner@${NFS_SERVER_PINNED_DIGESTS}/g" ./config/samples/cache_v1alpha1_nfsprovisioner.yaml 
-	sed -i "s/k8s.gcr.io\/sig-storage\/nfs-provisioner\([^,]\+\)/k8s.gcr.io\/sig-storage\/nfs-provisioner@${NFS_SERVER_PINNED_DIGESTS}/g" ./config/samples/cache_v1alpha1_nfsprovisioner_pvc.yaml 
-	sed -i "s/k8s.gcr.io\/sig-storage\/nfs-provisioner\([^,]\+\)/k8s.gcr.io\/sig-storage\/nfs-provisioner@${NFS_SERVER_PINNED_DIGESTS}/g" ./config/samples/cache_v1alpha1_nfsprovisioner_hostPath.yaml 
-	sed -i "s/k8s.gcr.io\/sig-storage\/nfs-provisioner.*/k8s.gcr.io\/sig-storage\/nfs-provisioner@${NFS_SERVER_PINNED_DIGESTS}/g" ./hack/templates/nfs.yaml
-	sed -i "s/k8s.gcr.io\/sig-storage\/nfs-provisioner.*/k8s.gcr.io\/sig-storage\/nfs-provisioner@${NFS_SERVER_PINNED_DIGESTS}/g" ./hack/templates/nfs-hostpath.yaml
+	sed -i "s/registry.k8s.io\/sig-storage\/nfs-provisioner\([^,]\+\)/registry.k8s.io\/sig-storage\/nfs-provisioner@${NFS_SERVER_PINNED_DIGESTS}/g" ./config/samples/cache_v1alpha1_nfsprovisioner.yaml 
+	sed -i "s/registry.k8s.io\/sig-storage\/nfs-provisioner\([^,]\+\)/registry.k8s.io\/sig-storage\/nfs-provisioner@${NFS_SERVER_PINNED_DIGESTS}/g" ./config/samples/cache_v1alpha1_nfsprovisioner_pvc.yaml 
+	sed -i "s/registry.k8s.io\/sig-storage\/nfs-provisioner\([^,]\+\)/registry.k8s.io\/sig-storage\/nfs-provisioner@${NFS_SERVER_PINNED_DIGESTS}/g" ./config/samples/cache_v1alpha1_nfsprovisioner_hostPath.yaml 
+	sed -i "s/registry.k8s.io\/sig-storage\/nfs-provisioner.*/registry.k8s.io\/sig-storage\/nfs-provisioner@${NFS_SERVER_PINNED_DIGESTS}/g" ./hack/templates/nfs.yaml
+	sed -i "s/registry.k8s.io\/sig-storage\/nfs-provisioner.*/registry.k8s.io\/sig-storage\/nfs-provisioner@${NFS_SERVER_PINNED_DIGESTS}/g" ./hack/templates/nfs-hostpath.yaml
 
 ## Build the bundle image.
 .PHONY: bundle-build

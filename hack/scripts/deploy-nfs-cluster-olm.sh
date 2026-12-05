@@ -32,8 +32,8 @@ then
   # # Update digests  
   # sed "s/.*containerImage.*/    containerImage: quay.io\/jooholee\/nfs-provisioner-operator:${NFS_SERVER_PINNED_DIGESTS}/g" -i config/manifests/bases/nfs-provisioner-operator.clusterserviceversion.yaml
   # sed "s/.*newTag.*/  newTag:${NFS_OPERATOR_PINNED_DIGESTS}/g" -i config/manager/kustomization.yaml
-  # sed -i "s/k8s.gcr.io\/sig-storage\/nfs-provisioner\([^,]\+\)\"/k8s.gcr.io\/sig-storage\/nfs-provisioner@${NFS_SERVER_PINNED_DIGESTS}/g" ./config/samples/cache_v1alpha1_nfsprovisioner.yaml 
-  # sed -i "s/k8s.gcr.io\/sig-storage\/nfs-provisioner*/k8s.gcr.io\/sig-storage\/nfs-provisioner@${NFS_SERVER_PINNED_DIGESTS}/g" ./hack/templates/nfs.yaml
+  # sed -i "s/registry.k8s.io\/sig-storage\/nfs-provisioner\([^,]\+\)\"/registry.k8s.io\/sig-storage\/nfs-provisioner@${NFS_SERVER_PINNED_DIGESTS}/g" ./config/samples/cache_v1alpha1_nfsprovisioner.yaml 
+  # sed -i "s/registry.k8s.io\/sig-storage\/nfs-provisioner*/registry.k8s.io\/sig-storage\/nfs-provisioner@${NFS_SERVER_PINNED_DIGESTS}/g" ./hack/templates/nfs.yaml
 
   # Build/Push test NFS Operator
   make podman-build podman-push
