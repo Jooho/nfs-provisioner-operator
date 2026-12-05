@@ -142,6 +142,8 @@ jobs:
               echo "The catalog branch for ${VERSION} is pushed to the fork. Last step (title and body are prefilled):"
               echo ""
               cat "$RUNNER_TEMP/link.md"
+              echo ""
+              echo "Or from a checkout of this repository: \`./hack/release/open-community-prs.sh catalog ${VERSION}\`"
             else
               echo "${VERSION} is already in the ${UPSTREAM} catalog."
             fi

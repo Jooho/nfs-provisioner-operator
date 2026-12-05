@@ -196,6 +196,8 @@ jobs:
               echo ""
               cat "$RUNNER_TEMP/links.md"
               echo ""
+              echo "Or from a checkout of this repository: \`./hack/release/open-community-prs.sh bundle ${VERSION}\`"
+              echo ""
               echo "After the community-operators-prod bundle PR is merged, the catalog branch is prepared automatically and a link is posted here."
             else
               echo "Both community-operators repositories already have ${VERSION}; no branch was pushed."

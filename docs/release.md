@@ -181,6 +181,12 @@ make release-catalog PRIOR_VERSION=0.0.9
 
 The `prepare-*` scripts only create a branch and stage files. They never commit, push or open a PR.
 
+```bash
+# Open the upstream PRs from branches that are already pushed to the forks
+./hack/release/open-community-prs.sh bundle 0.0.10
+./hack/release/open-community-prs.sh catalog 0.0.10
+```
+
 ## Verification Before Release
 
 ```bash

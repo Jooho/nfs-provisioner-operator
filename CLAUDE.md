@@ -27,3 +27,7 @@ Go 1.24 (as specified in go.mod): Follow standard conventions
 
 <!-- MANUAL ADDITIONS START -->
 <!-- MANUAL ADDITIONS END -->
+
+## Agent Guide
+
+Release workflow, scripts and rules for agents: @AGENTS.md
