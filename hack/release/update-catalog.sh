@@ -29,7 +29,8 @@ validate_semver "$NEW_VERSION"
 validate_semver "$PRIOR_VERSION"
 require_tools skopeo jq opm
 
-BUNDLE_IMG="${BUNDLE_IMG_REPO}:${NEW_VERSION}"
+TAG="$(image_tag "$NEW_VERSION")"
+BUNDLE_IMG="${BUNDLE_IMG_REPO}:${TAG}"
 NEW_NAME="${OPERATOR_NAME}.v${NEW_VERSION}"
 PRIOR_NAME="${OPERATOR_NAME}.v${PRIOR_VERSION}"
 BUNDLE_FILE="${CATALOG_DIR}/v${NEW_VERSION}.yaml"
@@ -40,9 +41,9 @@ echo ""
 
 # The pinned digest must be the operator image that is actually in the registry.
 PINNED_DIGEST="$(env_value NFS_OPERATOR_PINNED_DIGESTS)"
-OPERATOR_DIGEST="$(remote_digest "${OPERATOR_IMG_REPO}:${NEW_VERSION}")"
+OPERATOR_DIGEST="$(remote_digest "${OPERATOR_IMG_REPO}:${TAG}")"
 if [[ "$PINNED_DIGEST" != "$OPERATOR_DIGEST" ]]; then
-  die "env pins ${PINNED_DIGEST} but ${OPERATOR_IMG_REPO}:${NEW_VERSION} is ${OPERATOR_DIGEST} (run update-digest first)"
+  die "env pins ${PINNED_DIGEST} but ${OPERATOR_IMG_REPO}:${TAG} is ${OPERATOR_DIGEST} (run update-digest first)"
 fi
 
 echo "--- Rendering ${BUNDLE_IMG} ---"
@@ -78,4 +79,4 @@ echo "--- Validating catalog ---"
 opm validate "${REPO_ROOT}/catalog"
 
 echo ""
-echo "=== Catalog is ready to build: ${CATALOG_IMG_REPO}:${NEW_VERSION} ==="
+echo "=== Catalog is ready to build: ${CATALOG_IMG_REPO}:${TAG} ==="

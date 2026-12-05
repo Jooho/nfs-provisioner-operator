@@ -8,6 +8,9 @@
 #   K8S_COMMUNITY_OPERATORS_DIR    local clone of your k8s-operatorhub/community-operators fork
 #   COMMUNITY_OPERATORS_PROD_DIR   local clone of your community-operators-prod fork
 #   RELEASE_GO_BIN                 directory holding the go toolchain to use, if not already on PATH
+#   RELEASE_IMAGE_TAG              image tag to push and inspect instead of the version (dry runs)
+#   RELEASE_FETCH_DEPTH            fetch upstream main of the community repos with this depth (CI)
+#   CONTAINER_TOOL                 podman or docker (default: podman if installed, else docker)
 
 RELEASE_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${RELEASE_SCRIPT_DIR}/../.." && pwd)"
@@ -60,6 +63,30 @@ _sed_i() {
     sed -i '' "$@"
   else
     sed -i "$@"
+  fi
+}
+
+# Tag used for the images of a release: the version, unless overridden for a dry run.
+image_tag() {
+  echo "${RELEASE_IMAGE_TAG:-$1}"
+}
+
+container_tool() {
+  if [[ -n "${CONTAINER_TOOL:-}" ]]; then
+    echo "${CONTAINER_TOOL}"
+  elif command -v podman &>/dev/null; then
+    echo podman
+  else
+    echo docker
+  fi
+}
+
+# Fetch upstream main of a community-operators repo into FETCH_HEAD.
+fetch_upstream_main() {
+  if [[ -n "${RELEASE_FETCH_DEPTH:-}" ]]; then
+    git fetch --quiet --depth "${RELEASE_FETCH_DEPTH}" "$1" main
+  else
+    git fetch --quiet "$1" main
   fi
 }
 

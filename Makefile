@@ -361,3 +361,15 @@ release-catalog: ## Add the pushed bundle image to the FBC catalog
 		exit 1; \
 	fi
 	./hack/release/update-catalog.sh $(VERSION) $(PRIOR_VERSION)
+
+.PHONY: release-images
+release-images: ## Build and push the operator, bundle and catalog images of a release, in order
+	@if [ -z "$(PRIOR_VERSION)" ]; then \
+		echo "Usage: make release-images PRIOR_VERSION=0.0.9"; \
+		exit 1; \
+	fi
+	./hack/release/build-images.sh $(VERSION) $(PRIOR_VERSION)
+
+.PHONY: release-changelog
+release-changelog: ## Add the CHANGELOG section for the current version (NOTES_FILE=path to use your own text)
+	./hack/release/update-changelog.sh $(VERSION) $(NOTES_FILE)
