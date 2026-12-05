@@ -4,6 +4,8 @@ Agentic release pipeline for the NFS Provisioner Operator. The process is driven
 
 A release takes two runs, because the tag and the community-operators-prod catalog PR can only be done after other PRs merge.
 
+To release from GitHub instead, by opening an issue, see [release-by-issue.md](release-by-issue.md). Both flows use the same scripts.
+
 ## Quick Start
 
 ```bash
@@ -158,7 +160,13 @@ Nothing leaves the machine before G2.
 # Version bump (add DRY_RUN=true to preview)
 make bump-version NEW_VERSION=0.0.10 PRIOR_VERSION=0.0.9
 
-# After pushing the operator image
+# CHANGELOG section (NOTES_FILE=path to use your own text)
+make release-changelog
+
+# All three images in the right order: operator, digest pin, bundle, catalog
+make release-images PRIOR_VERSION=0.0.9
+
+# Or step by step: after pushing the operator image
 make release-digest
 
 # After pushing the bundle image
