@@ -59,7 +59,7 @@ echo ""
 
 # Branch from upstream main, not the fork's main, which may be stale.
 echo "--- Fetching upstream main ---"
-git fetch --quiet "${UPSTREAM}" main
+fetch_upstream_main "${UPSTREAM}"
 if git cat-file -e "FETCH_HEAD:${DEST_REL}" 2>/dev/null; then
   die "${DEST_REL} already exists upstream"
 fi

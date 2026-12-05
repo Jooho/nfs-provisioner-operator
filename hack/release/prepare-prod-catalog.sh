@@ -52,7 +52,7 @@ echo "=== Stage catalog update for ${NEW_NAME} in ${FORK_DIR} ==="
 echo ""
 
 echo "--- Fetching upstream main ---"
-git fetch --quiet "${COMMUNITY_OPERATORS_PROD_UPSTREAM}" main
+fetch_upstream_main "${COMMUNITY_OPERATORS_PROD_UPSTREAM}"
 git cat-file -e "FETCH_HEAD:${OPERATOR_REL}/${NEW_VERSION}" 2>/dev/null \
   || die "${OPERATOR_REL}/${NEW_VERSION} is not on upstream main yet (bundle PR not merged?)"
 

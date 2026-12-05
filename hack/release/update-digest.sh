@@ -35,8 +35,9 @@ fi
 echo "=== Pin operator image digest for v${VERSION} ==="
 echo ""
 
-DIGEST="$(remote_digest "${OPERATOR_IMG_REPO}:${VERSION}")"
-echo "Operator image: ${OPERATOR_IMG_REPO}:${VERSION}"
+TAG="$(image_tag "$VERSION")"
+DIGEST="$(remote_digest "${OPERATOR_IMG_REPO}:${TAG}")"
+echo "Operator image: ${OPERATOR_IMG_REPO}:${TAG}"
 echo "Digest:         ${DIGEST}"
 echo ""
 
@@ -67,6 +68,6 @@ grep -q "^  version: ${VERSION}$" "${CSV_BUNDLE}" \
   || die "bundle CSV version is not ${VERSION}"
 
 echo ""
-echo "=== Digest pinned. Bundle is ready to build: ${BUNDLE_IMG_REPO}:${VERSION} ==="
+echo "=== Digest pinned. Bundle is ready to build: ${BUNDLE_IMG_REPO}:${TAG} ==="
 echo ""
 git diff --stat
