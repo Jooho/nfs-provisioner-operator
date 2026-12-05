@@ -58,7 +58,8 @@ grep -q "^name: ${NEW_NAME}$" "$RENDERED" \
 grep -q "image: ${OPERATOR_IMG_REPO}@${OPERATOR_DIGEST}$" "$RENDERED" \
   || die "pushed bundle does not reference ${OPERATOR_IMG_REPO}@${OPERATOR_DIGEST}; rebuild and push the bundle image after update-digest"
 
-cp "$RENDERED" "${BUNDLE_FILE}"
+# Not 'cp': mktemp files are 0600, and the catalog image reads this file as a non-root user.
+cat "$RENDERED" > "${BUNDLE_FILE}"
 echo "Wrote ${BUNDLE_FILE#"${REPO_ROOT}"/}"
 
 echo "--- Updating channel ---"
