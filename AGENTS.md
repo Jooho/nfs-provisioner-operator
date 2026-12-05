@@ -20,12 +20,13 @@ Prefer the issue flow unless the user asks for a local release.
 3. `Release - Publish` creates the tag and GitHub Release and pushes the branch `nfs-provisioner-operator-<version>` to both community-operators forks.
 4. Open the two upstream bundle PRs:
    ```bash
-   ./hack/release/open-community-prs.sh bundle <version>
+   ./hack/release/open-community-prs.sh bundle
    ```
 5. After the community-operators-prod bundle PR is merged upstream, `Release - Prod Catalog` (every 6 hours, or run it from the Actions tab) pushes the branch `nfs-provisioner-operator-<version>-catalog` and closes the release issue. Then open the catalog PR:
    ```bash
-   ./hack/release/open-community-prs.sh catalog <version>
+   ./hack/release/open-community-prs.sh catalog
    ```
+   Both take the version from the `env` file; pass it explicitly to work on another one.
 
 Every stage reports on the release issue. A failed stage links its run there; the retry for each stage is in docs/release-by-issue.md.
 
