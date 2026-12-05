@@ -50,7 +50,7 @@ Run what CI runs before opening a PR:
 
 ```bash
 go vet ./...
-golangci-lint run --config=.golangci.yml          # CI uses golangci-lint v1.64
+golangci-lint run --config=.golangci.yml          # CI uses golangci-lint v2.15.0
 go test ./pkg/... -timeout 2m -count=1 -coverprofile=cover.out   # CI fails below 75% total coverage
 
 # Integration (envtest)
