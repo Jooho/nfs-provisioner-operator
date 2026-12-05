@@ -5,6 +5,18 @@ All notable changes to the NFS Provisioner Operator will be documented in this f
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.10] - 2026-12-05
+
+
+### Added
+
+- `mountOptions` field in the NFSProvisioner spec. The options are passed to the StorageClass, which fixes mount failures on RHCOS nodes where the default NFSv4 does not work with the NFS Ganesha provisioner.
+
+### Changed
+
+- Simplified the default sample CR and the CSV alm-examples.
+- Releases can be started from a GitHub issue; see docs/release-by-issue.md.
+
 ## [0.0.8] - 2026-02-13
 
 ### Added

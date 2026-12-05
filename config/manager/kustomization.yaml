@@ -3,6 +3,6 @@ resources:
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 images:
-- digest: sha256:564feac01a3c59ad20dd519db4b391bf41de632302fea8979577762f05fac81d
+- digest: sha256:0d1e717d2e7a15b13bb2d9f26c9b0b6454718f89f6caf7c83bcdc1f21693cb20
   name: controller
   newName: quay.io/jooholee/nfs-provisioner-operator
