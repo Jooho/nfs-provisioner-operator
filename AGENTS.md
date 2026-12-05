@@ -44,7 +44,7 @@ It is distributed three ways, all produced by the release process:
 
 ## Build and test
 
-Go version comes from `go.mod` (1.24). If the `go` on PATH is a different patch version, builds fail with `compile: version "go1.24.x" does not match go tool version`. Put the right toolchain first on PATH; for the release scripts set `RELEASE_GO_BIN` to its directory.
+Go version comes from `go.mod` (1.26); the Dockerfile and every workflow follow it. Go only patches its two newest releases, so move to the next one when the current falls out of support. If the `go` on PATH does not match its own toolchain files, builds fail with `compile: version "go1.x.y" does not match go tool version`. Put the right toolchain first on PATH; for the release scripts set `RELEASE_GO_BIN` to its directory.
 
 Run what CI runs before opening a PR:
 
