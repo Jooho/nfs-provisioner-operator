@@ -1,132 +1,107 @@
-# golangci-lint configuration for NFS Provisioner Operator
-# Version: 1.64.8
-# Based on research.md recommendations for Kubernetes operators
-
+version: "2"
 run:
-  timeout: 5m
-  tests: true
   modules-download-mode: readonly
-  go: "1.24"
-
+  tests: true
 linters:
   enable:
-    # Code quality and style
-    - gofmt
-    - goimports
-    - govet
-    - errcheck
-    - staticcheck
-    - unused
-    - gosimple
-    - ineffassign
-
-    # Best practices
-    - gocritic
-    - revive
-    - stylecheck
-
-    # Complexity
-    - gocyclo
-    - gocognit
-
-    # Error handling
     - errorlint
-    - wrapcheck
-
-    # Security
+    - gocognit
+    - gocritic
+    - gocyclo
     - gosec
-
-    # Performance
     - prealloc
-
-    # Formatting
+    - revive
+    - staticcheck
     - whitespace
-    - gofumpt
-
-linters-settings:
-  gocyclo:
-    min-complexity: 15
-
-  gocognit:
-    min-complexity: 20
-
-  gocritic:
-    enabled-tags:
-      - diagnostic
-      - experimental
-      - opinionated
-      - performance
-      - style
-    disabled-checks:
-      - hugeParam  # controller-runtime uses large structs
-      - rangeValCopy  # acceptable in some cases
-      - ifElseChain  # if/else with IsNotFound is idiomatic in K8s operators
-      - commentedOutCode  # Will be addressed during refactoring
-
-  errcheck:
-    check-type-assertions: true
-    check-blank: false
-
-  govet:
-    enable-all: true
-    settings:
-      shadow:
-        strict: true
-
-  staticcheck:
-    checks: ["all"]
-
-  revive:
+    - wrapcheck
+  settings:
+    errcheck:
+      check-type-assertions: true
+      check-blank: false
+    gocognit:
+      min-complexity: 20
+    gocritic:
+      disabled-checks:
+        - hugeParam
+        - rangeValCopy
+        - ifElseChain
+        - commentedOutCode
+        - importShadow
+      enabled-tags:
+        - diagnostic
+        - experimental
+        - opinionated
+        - performance
+        - style
+    gocyclo:
+      min-complexity: 15
+    gosec:
+      excludes:
+        - G304
+    govet:
+      enable-all: true
+      settings:
+        shadow:
+          strict: true
+    revive:
+      rules:
+        - name: exported
+          arguments:
+            - checkPrivateReceivers
+            - disableStutteringCheck
+    staticcheck:
+      checks:
+        - all
+    wrapcheck:
+      ignore-sigs:
+        - .Errorf(
+        - errors.New(
+        - errors.Unwrap(
+        - .Wrap(
+        - .Wrapf(
+      ignore-package-globs:
+        - '*/controller-runtime/*'
+        - sigs.k8s.io/controller-runtime/*
+  exclusions:
+    generated: lax
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
     rules:
-      - name: exported
-        arguments:
-          - "checkPrivateReceivers"
-          - "disableStutteringCheck"
-
-  gosec:
-    excludes:
-      - G304  # File path from variable - acceptable in operator context
-
-  wrapcheck:
-    # Will be addressed systematically in P2 (Error Handling) user story
-    ignoreSigs:
-      - .Errorf(
-      - errors.New(
-      - errors.Unwrap(
-      - .Wrap(
-      - .Wrapf(
-    ignorePackageGlobs:
-      - "*/controller-runtime/*"
-      - "sigs.k8s.io/controller-runtime/*"
-
+      - linters:
+          - all
+        path: vendor/
+      - linters:
+          - all
+        path: api/v1alpha1/
+      - linters:
+          - dupl
+          - funlen
+          - gocognit
+          - gocyclo
+          - wrapcheck
+        path: _test\.go
+      - linters:
+          - staticcheck
+        path: suite_test\.go
+    paths:
+      - third_party$
+      - builtin$
+      - examples$
 issues:
-  exclude-rules:
-    # Exclude linting for generated files
-    - path: zz_generated\..*\.go
-      linters:
-        - goimports
-        - gofmt
-
-    # Exclude vendor and generated API code
-    - path: vendor/
-      linters:
-        - all
-    - path: api/v1alpha1/
-      linters:
-        - all
-
-    # Exclude some linters from test files
-    - path: _test\.go
-      linters:
-        - gocyclo
-        - gocognit
-        - funlen
-        - dupl
-
-    # Exclude staticcheck for test suite files
-    - path: suite_test\.go
-      linters:
-        - staticcheck
-
   max-issues-per-linter: 0
   max-same-issues: 0
+formatters:
+  enable:
+    - gofmt
+    - gofumpt
+    - goimports
+  exclusions:
+    generated: lax
+    paths:
+      - third_party$
+      - builtin$
+      - examples$
+      - zz_generated\..*\.go

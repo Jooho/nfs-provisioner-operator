@@ -92,7 +92,7 @@ func (r *NFSProvisionerReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 
 	// Handle deletion with finalizer
 	const finalizerName = "nfsprovisioner.finalizers.jhouse.io"
-	if nfsprovisioner.ObjectMeta.DeletionTimestamp.IsZero() {
+	if nfsprovisioner.DeletionTimestamp.IsZero() {
 		// The object is not being deleted
 		if !controllerutil.ContainsFinalizer(nfsprovisioner, finalizerName) {
 			log.Info("Adding Finalizer for the NFSProvisioner")
