@@ -12,19 +12,6 @@ function contains {
 }
 
 target=$1
-podman pull gcr.io/kubebuilder/kube-rbac-proxy:${RBAC_PROXY_VERSION}
-
-if [[ $? == 0 ]];then
-    NEW_RBAC_PROXY_PINNED_DIGESTS=$(podman images --digests| grep gcr.io/kubebuilder/kube-rbac-proxy|grep ${RBAC_PROXY_VERSION}| awk '{print $3}')
-    if [[ ${RBAC_PROXY_PINNED_DIGESTS} != ${NEW_RBAC_PROXY_PINNED_DIGESTS} ]];then
-      sed "s/export RBAC_PROXY_PINNED_DIGESTS=.*/export RBAC_PROXY_PINNED_DIGESTS=${NEW_RBAC_PROXY_PINNED_DIGESTS}/g" -i env.sh
-      echo "env.sh is updated for RBAC_PROXY_PINNED_DIGESTS"
-    fi
-else 
-  echo "[ERROR] gcr.io/kubebuilder/kube-rbac-proxy:${RBAC_PROXY_VERSION} does not exist"
-  exit 1
-fi
-
 podman pull k8s.gcr.io/sig-storage/nfs-provisioner:${NFS_SERVER_VERSION}
 if [[ $? == 0 ]];then
     NEW_NFS_SERVER_PINNED_DIGESTS=$(podman images --digests| grep k8s.gcr.io/sig-storage/nfs-provisioner|grep ${NFS_SERVER_VERSION}| awk '{print $3}')
@@ -55,7 +42,7 @@ if [[ ${tag_exist}  == '1'  ]];then
   echo "env.sh is updated for NFS_OPERATOR_PINNED_TAG"
 fi
 
-if [[ ${NFS_OPERATOR_PINNED_DIGESTS} == "" ]] || [[ ${NFS_SERVER_PINNED_DIGESTS} == "" ]] || [[ ${RBAC_PROXY_PINNED_DIGESTS} == ""  ]]; then 
+if [[ ${NFS_OPERATOR_PINNED_DIGESTS} == "" ]] || [[ ${NFS_SERVER_PINNED_DIGESTS} == "" ]]; then 
   echo "Pinned images does not exist"
   exit 1
 fi

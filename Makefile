@@ -276,7 +276,6 @@ digests:
 	sed -i "s/k8s.gcr.io\/sig-storage\/nfs-provisioner\([^,]\+\)/k8s.gcr.io\/sig-storage\/nfs-provisioner@${NFS_SERVER_PINNED_DIGESTS}/g" ./config/samples/cache_v1alpha1_nfsprovisioner.yaml 
 	sed -i "s/k8s.gcr.io\/sig-storage\/nfs-provisioner\([^,]\+\)/k8s.gcr.io\/sig-storage\/nfs-provisioner@${NFS_SERVER_PINNED_DIGESTS}/g" ./config/samples/cache_v1alpha1_nfsprovisioner_pvc.yaml 
 	sed -i "s/k8s.gcr.io\/sig-storage\/nfs-provisioner\([^,]\+\)/k8s.gcr.io\/sig-storage\/nfs-provisioner@${NFS_SERVER_PINNED_DIGESTS}/g" ./config/samples/cache_v1alpha1_nfsprovisioner_hostPath.yaml 
-	sed -i "s/gcr.io\/kubebuilder\/kube-rbac-proxy.*/gcr.io\/kubebuilder\/kube-rbac-proxy@${RBAC_PROXY_PINNED_DIGESTS}/g" ./config/default/manager_auth_proxy_patch.yaml
 	sed -i "s/k8s.gcr.io\/sig-storage\/nfs-provisioner.*/k8s.gcr.io\/sig-storage\/nfs-provisioner@${NFS_SERVER_PINNED_DIGESTS}/g" ./hack/templates/nfs.yaml
 	sed -i "s/k8s.gcr.io\/sig-storage\/nfs-provisioner.*/k8s.gcr.io\/sig-storage\/nfs-provisioner@${NFS_SERVER_PINNED_DIGESTS}/g" ./hack/templates/nfs-hostpath.yaml
 
